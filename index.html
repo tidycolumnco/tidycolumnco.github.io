@@ -570,7 +570,9 @@
 
     /* Hero, moving version: a tall track with a pinned stage */
 
-    .gl .hero-shell { height: 420vh; height: 420svh; }
+    .gl .hero-shell { height: 480vh; height: 480svh; }
+    /* A thumb covers less distance per swipe than a wheel, so touch screens get a shorter track. */
+    @media (hover: none) and (pointer: coarse) { .gl .hero-shell { height: 340vh; height: 340svh; } }
     .gl .hero-pin { position: sticky; top: 0; height: 100vh; height: 100svh; }
     .gl .paper { display: block; }
 
@@ -1166,8 +1168,9 @@
 
     @media (min-height: 600px) {
       .live .folders { --fh: clamp(460px, 100svh - 140px, 660px); --top: calc((100svh - var(--fh) - 46px) / 2); }
+      @media (hover: none) and (pointer: coarse) { .live .folders { --gap: 23vh; } }
       .live .folder { position: sticky; top: var(--top); }
-      .live .folder + .folder-mark { margin-top: 34vh; }
+      .live .folder + .folder-mark { margin-top: var(--gap, 42vh); }
       .live .folder-body { height: var(--fh); min-height: 0; }
     }
 
@@ -1875,7 +1878,7 @@
 
         let aspect = 1;
         const size = () => {
-          const dpr = Math.min(devicePixelRatio || 1, small ? 2 : 1.6);
+          const dpr = Math.min(devicePixelRatio || 1, 1.6);
           const w = canvas.clientWidth, h = canvas.clientHeight;
           if (!w || !h) return;
           canvas.width = Math.round(w * dpr);
@@ -1972,6 +1975,8 @@
       let rush = 0;
       const s = { t: 20, a: 0, b: 0, intro: 0, px: 9, py: 9, lx: 0, ly: 0 };
       const aim = { x: 0, y: 0, px: 9, py: 9 };
+      const touch = matchMedia('(hover: none) and (pointer: coarse)');
+      let glide = scrollY;
       const turn = { angle: -32, speed: 0, held: false, x: 0, at: 0 };
       let layout = {};
 
@@ -2006,8 +2011,8 @@
 
         s.a = span(p, 0.05, 0.42);
         s.b = span(p, 0.52, 0.78);
-        s.intro = span(performance.now() - born, 0, 2200);
-        if (!still) s.t += dt * (1 + rush * 5);
+        s.intro = span(performance.now() - born, 0, 1900);
+        if (!still) s.t += dt * (1 + rush * 2.5);
         const k = 1 - Math.exp(-dt * 6);
         s.lx += (aim.x - s.lx) * k;
         s.ly += (aim.y - s.ly) * k;
@@ -2055,7 +2060,7 @@
         const tall = innerWidth <= 700;
         const p = tall
           ? span(y, h.top - vh * 0.7, h.top + h.h - vh * 0.72)
-          : span(y, h.top - vh * 0.82, h.top - vh * 0.2);
+          : span(y, h.top - vh * 0.9, h.top - vh * 0.14);
         // Drop in, hop, hop, unfold.
         const drop = span(p, 0, 0.2), h1 = span(p, 0.24, 0.5), h2 = span(p, 0.54, 0.8), open = out(span(p, 0.82, 1));
         const from = h2 > 0 ? 1 : 0, t = smooth(h2 > 0 ? h2 : h1);
@@ -2108,11 +2113,14 @@
         const speed = Math.abs(y - lastY) / Math.max(dt, 0.008) / 3000;
         lastY = y;
         rush += (clamp(speed) - rush) * (1 - Math.exp(-dt * 5));
-        if (paper && root.classList.contains('gl')) drawHero(y, dt);
+        // Scenes glide to the scroll position, so a mouse wheel notch does not make them jump.
+        const gap = y - glide;
+        glide = Math.abs(gap) < 0.5 || Math.abs(gap) > innerHeight * 2 ? y : glide + gap * (1 - Math.exp(-dt * (touch.matches ? 9 : 5)));
+        if (paper && root.classList.contains('gl')) drawHero(glide, dt);
         drawFolders(y);
-        drawSteps(y);
-        drawTotem(y, dt);
-        drawClosing(y);
+        drawSteps(glide);
+        drawTotem(glide, dt);
+        drawClosing(glide);
       };
 
       const run = () => {
